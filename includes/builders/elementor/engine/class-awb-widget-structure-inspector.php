@@ -42,6 +42,7 @@ final class AWB_Widget_Structure_Inspector {
                 'nested_controls' => 0,
                 'complex_controls' => 0,
                 'unknown_structures' => 0,
+                'depth_limit_reached' => 0,
             ),
             'inspection_notes' => array(
                 'Structures are discovered from registered Elementor control definitions.',
@@ -90,7 +91,7 @@ final class AWB_Widget_Structure_Inspector {
         int $depth
     ): ?array {
 
-        if ( $depth > self::MAX_DEPTH ) {
+        if ( $depth >= self::MAX_DEPTH ) {
             return array(
                 'id' => $control_id,
                 'type' => $control['type'] ?? 'unknown',
@@ -384,6 +385,11 @@ final class AWB_Widget_Structure_Inspector {
         $summary['total_inspected_controls']++;
 
         $classification = $structure['classification'] ?? '';
+
+        if ( 'depth_limit_reached' === $classification ) {
+            $summary['depth_limit_reached']++;
+            return;
+        }
 
         if ( 'collection' === $classification ) {
             $summary['collections']++;

@@ -52,7 +52,9 @@ final class AWB_Control_Normalizer {
 
         $normalized = array(
             'id'       => $control_id,
-            'label'    => $control['label'] ?? $control_id,
+            'label' => isset( $control['label'] ) && is_scalar( $control['label'] )
+                ? (string) $control['label']
+                : $control_id,
             'type'     => $type,
 
             /*
@@ -71,7 +73,9 @@ final class AWB_Control_Normalizer {
                 $control['options'] ?? null
             ),
 
-            'description' => $control['description'] ?? '',
+            'description' => isset( $control['description'] ) && is_scalar( $control['description'] )
+                ? (string) $control['description']
+                : '',
 
             'tab' => $this->safe_value(
                 $control['tab'] ?? null
@@ -229,7 +233,7 @@ final class AWB_Control_Normalizer {
                 $value = $value->get_controls();
             }
 
-            if ( is_array( $value ) ) {
+            if ( is_array( $value ) && ! empty( $value ) ) {
                 return $value;
             }
         }
