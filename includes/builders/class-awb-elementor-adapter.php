@@ -9,6 +9,14 @@ defined( 'ABSPATH' ) || exit;
 
 final class AWB_Elementor_Adapter {
 
+    private AWB_Elementor_Generation_Engine $generation_engine;
+
+    public function __construct(
+        AWB_Elementor_Generation_Engine $generation_engine
+    ) {
+        $this->generation_engine = $generation_engine;
+    }
+
     /**
      * Check Elementor availability.
      */
@@ -186,20 +194,31 @@ final class AWB_Elementor_Adapter {
             }
 
             /*
-             * Save native Elementor elements.
-             */
-            // $saved = $document->save(
-            //     array(
-            //         'elements' => array( $hero ),
-            //         'settings' => array(),
-            //     )
-            // );
+            * Generate Elementor element tree.
+            */
+            $generated = $this->generation_engine->generate(
+                array(
+                    'elements' => $data['elements'] ?? array(),
+                )
+            );
 
-            // if ( false === $saved ) {
-            //     throw new RuntimeException(
-            //         'Elementor document could not be saved.'
-            //     );
-            // }
+            $elements = $generated['elements'];
+
+            /*
+            * Save native Elementor elements.
+            */
+            $saved = $document->save(
+                array(
+                    'elements' => $elements,
+                    'settings' => array(),
+                )
+            );
+
+            if ( false === $saved ) {
+                throw new RuntimeException(
+                    'Elementor document could not be saved.'
+                );
+            }
 
             return array(
                 'page_id'     => (int) $page_id,
@@ -214,7 +233,8 @@ final class AWB_Elementor_Adapter {
                 'preview_url' => get_preview_post_link(
                     $page_id
                 ),
-                'message'     => 'Native Elementor page generated successfully.',
+                'message' => 'Elementor page draft and content generated successfully.',
+                'elements_generated' => count( $elements ),
             );
 
         } catch ( Throwable $error ) {
@@ -224,4 +244,25 @@ final class AWB_Elementor_Adapter {
             throw $error;
         }
     }
+    /**
+     * Return verified Elementor generation capabilities.
+     */
+    public function get_generation_capabilities(): array {
+
+        return array(
+            'page_creation' => true,
+
+            'document_initialization' => true,
+
+            /*
+            * Native widget generation is not yet enabled.
+            */
+            'widget_generation' => false,
+
+            'supported_widget_types' => array(),
+
+            'supported_control_types' => array(),
+        );
+    }
+
 }

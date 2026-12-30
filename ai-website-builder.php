@@ -30,12 +30,15 @@ require_once AWB_PATH . 'includes/class-awb-plugin.php';
 
 // Elementor adapter.
 require_once AWB_PATH . 'includes/builders/class-awb-elementor-adapter.php';
+require_once AWB_PATH . 'includes/builders/elementor/class-awb-elementor-element-factory.php';
+require_once AWB_PATH . 'includes/builders/elementor/class-awb-elementor-generation-engine.php';
 
 // Elementor engine classes.
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-registry.php';
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-control-normalizer.php';
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-schema.php';
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-structure-inspector.php';
+require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-compatibility-detector.php';
 
 add_action( 'plugins_loaded', static function () {
     AWB_Plugin::instance()->init();

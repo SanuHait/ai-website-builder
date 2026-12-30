@@ -16,7 +16,21 @@ final class AWB_Plugin {
 
         $registry = new AWB_Builder_Registry();
 
-        $elementor = new AWB_Elementor_Adapter();
+        /*
+        * Initialize Elementor generation engine.
+        */
+        $element_factory = new AWB_Elementor_Element_Factory();
+
+        $generation_engine = new AWB_Elementor_Generation_Engine(
+            $element_factory
+        );
+
+        /*
+        * Initialize Elementor adapter.
+        */
+        $elementor = new AWB_Elementor_Adapter(
+            $generation_engine
+        );
 
         $widget_registry = new AWB_Widget_Registry();
 
@@ -28,16 +42,24 @@ final class AWB_Plugin {
             $widget_registry
         );
 
+        $compatibility_detector = new AWB_Widget_Compatibility_Detector(
+            $structure_inspector,
+            $widget_schema,
+            $elementor
+        );
+
         $tools = new AWB_Tools(
             $registry,
             $elementor,
             $widget_registry,
             $widget_schema,
-            $structure_inspector
+            $structure_inspector,
+            $compatibility_detector
         );
 
         $server = new AWB_MCP_Server( $tools );
 
         $server->register_routes();
     }
+
 }

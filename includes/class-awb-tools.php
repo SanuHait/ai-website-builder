@@ -13,18 +13,22 @@ final class AWB_Tools {
 
     private AWB_Widget_Structure_Inspector $structure_inspector;
 
+    private AWB_Widget_Compatibility_Detector $compatibility_detector;
+
     public function __construct(
         AWB_Builder_Registry $registry,
         AWB_Elementor_Adapter $elementor,
         AWB_Widget_Registry $widget_registry,
         AWB_Widget_Schema $widget_schema,
-        AWB_Widget_Structure_Inspector $structure_inspector
+        AWB_Widget_Structure_Inspector $structure_inspector,
+        AWB_Widget_Compatibility_Detector $compatibility_detector
     ) {
-        $this->registry  = $registry;
+        $this->registry = $registry;
         $this->elementor = $elementor;
         $this->widget_registry = $widget_registry;
         $this->widget_schema = $widget_schema;
-        $this->structure_inspector  = $structure_inspector;
+        $this->structure_inspector = $structure_inspector;
+        $this->compatibility_detector = $compatibility_detector;
     }
 
     public function definitions(): array {
@@ -53,47 +57,81 @@ final class AWB_Tools {
                 ),
             ),
 
+            
             array(
-                'name'        => 'create_elementor_page',
+                'name' => 'create_elementor_page',
 
-                'description' => 'Create a native Elementor page with editable containers, heading, text editor and button widgets.',
+                'description' => 'Create a native Elementor page using dynamically generated containers and registered Elementor widgets.',
 
                 'inputSchema' => array(
-                    'type'       => 'object',
+                    'type' => 'object',
 
                     'properties' => array(
 
                         'title' => array(
-                            'type'        => 'string',
+                            'type' => 'string',
                             'description' => 'WordPress page title.',
                         ),
 
-                        'heading' => array(
-                            'type'        => 'string',
-                            'description' => 'Hero heading.',
+                        'elements' => array(
+                            'type' => 'array',
+                            'description' => 'Elementor page layout. Each element must define its type, settings and optional nested elements.',
+
+                            'items' => array(
+                                'type' => 'object',
+
+                                'properties' => array(
+
+                                    'type' => array(
+                                        'type' => 'string',
+                                        'enum' => array(
+                                            'widget',
+                                            'container',
+                                        ),
+                                        'description' => 'Element type.',
+                                    ),
+
+                                    'widget_type' => array(
+                                        'type' => 'string',
+                                        'description' => 'Registered Elementor widget name. Required for widget elements.',
+                                    ),
+
+                                    'settings' => array(
+                                        'type' => 'object',
+                                        'description' => 'Elementor widget or container settings.',
+                                        'additionalProperties' => true,
+                                    ),
+
+                                    'elements' => array(
+                                        'type' => 'array',
+                                        'description' => 'Optional child elements.',
+                                        'items' => array(
+                                            'type' => 'object',
+                                            'additionalProperties' => true,
+                                        ),
+                                    ),
+
+                                ),
+
+                                'required' => array(
+                                    'type',
+                                ),
+
+                                'additionalProperties' => true,
+                            ),
                         ),
 
-                        'description' => array(
-                            'type'        => 'string',
-                            'description' => 'Hero description.',
-                        ),
-
-                        'button_text' => array(
-                            'type'        => 'string',
-                            'description' => 'Hero button label.',
-                        ),
-
-                        'button_url' => array(
-                            'type'        => 'string',
-                            'description' => 'Hero button destination URL.',
-                        ),
                     ),
 
-                    'required' => array( 'title' ),
+                    'required' => array(
+                        'title',
+                        'elements',
+                    ),
 
                     'additionalProperties' => false,
                 ),
             ),
+
 
             array(
                 'name' => 'get_elementor_widgets',
@@ -152,6 +190,27 @@ final class AWB_Tools {
                         'widget_name' => array(
                             'type' => 'string',
                             'description' => 'Registered Elementor widget identifier, such as image-carousel or heading.',
+                        ),
+                    ),
+
+                    'required' => array( 'widget_name' ),
+
+                    'additionalProperties' => false,
+                ),
+            ),
+
+            array(
+                'name' => 'get_elementor_widget_compatibility',
+
+                'description' => 'Evaluate whether a registered Elementor widget can be generated by the AI Website Builder engine. Returns verified generation capabilities, unsupported structures and compatibility warnings.',
+
+                'inputSchema' => array(
+                    'type' => 'object',
+
+                    'properties' => array(
+                        'widget_name' => array(
+                            'type' => 'string',
+                            'description' => 'Registered Elementor widget identifier, such as heading or image-carousel.',
                         ),
                     ),
 
@@ -275,6 +334,29 @@ final class AWB_Tools {
                 }
 
                 return $this->structure_inspector->inspect(
+                    $widget_name
+                );
+
+
+            case 'get_elementor_widget_compatibility':
+
+                if ( ! $this->elementor->is_available() ) {
+                    throw new RuntimeException(
+                        'Elementor is not active.'
+                    );
+                }
+
+                $widget_name = sanitize_key(
+                    $arguments['widget_name'] ?? ''
+                );
+
+                if ( '' === $widget_name ) {
+                    throw new InvalidArgumentException(
+                        'A valid widget name is required.'
+                    );
+                }
+
+                return $this->compatibility_detector->inspect(
                     $widget_name
                 );
 

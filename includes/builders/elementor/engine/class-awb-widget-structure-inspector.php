@@ -16,6 +16,17 @@ final class AWB_Widget_Structure_Inspector {
      */
     private const MAX_DEPTH = 12;
 
+    private const UI_ONLY_CONTROL_TYPES = array(
+        'section',
+        'tab',
+        'tabs',
+        'divider',
+        'popover_toggle',
+        'raw_html',
+        'alert',
+        'heading',
+    );
+
     public function __construct( AWB_Widget_Registry $registry ) {
         $this->registry = $registry;
     }
@@ -28,6 +39,24 @@ final class AWB_Widget_Structure_Inspector {
         $schema = $this->registry->get_widget_schema(
             sanitize_key( $widget_name )
         );
+
+        if (
+            ! is_array( $schema ) ||
+            isset( $schema['error'] ) ||
+            ! isset( $schema['widget'], $schema['controls'] ) ||
+            ! is_array( $schema['controls'] )
+        ) {
+            $error = is_array( $schema ) && isset( $schema['error'] )
+                ? $schema['error']
+                : 'Unable to inspect widget schema.';
+            return array(
+                'error' => $error,
+                'widget' => sanitize_key( $widget_name ),
+                'structures' => array(),
+                'summary' => array(),
+                'inspection_complete' => false,
+            );
+        }
 
         $result = array(
             'widget' => $schema['widget'],
@@ -43,12 +72,14 @@ final class AWB_Widget_Structure_Inspector {
                 'complex_controls' => 0,
                 'unknown_structures' => 0,
                 'depth_limit_reached' => 0,
+                'ui_only_controls' => 0,
             ),
             'inspection_notes' => array(
                 'Structures are discovered from registered Elementor control definitions.',
-                'Collection detection does not depend on widget names.',
+                'Collection detection is based on registered control definitions.',
                 'Nested control definitions are inspected recursively.',
-                'Multiple-value controls are not automatically treated as collections.',
+                'Multiple-value controls are classified separately unless their control type identifies a collection.',
+                'UI-only controls are retained but excluded from data structure generation.',
                 'Runtime rendering behavior cannot be inferred from control definitions alone.',
                 'Unknown complex structures are retained for further compatibility inspection.',
             ),
@@ -144,7 +175,7 @@ final class AWB_Widget_Structure_Inspector {
 
             'data_structure' => $data_structure,
 
-            'multiple' => ! empty( $control['multiple'] ),
+            'multiple' => $data_structure['multiple'],
 
             'responsive' => (
                 ! empty( $control['is_responsive'] ) ||
@@ -213,8 +244,16 @@ final class AWB_Widget_Structure_Inspector {
         array $nested_fields
     ): string {
 
+    if ( in_array( $type, self::UI_ONLY_CONTROL_TYPES, true ) ) {
+        return 'ui_only';
+    }
+
         if ( 'repeater' === $type ) {
             return 'collection';
+        }
+
+        if ( 'nested-elements-repeater' === $type ) {
+            return 'nested_collection';
         }
 
         if ( 'gallery' === $type ) {
@@ -274,6 +313,13 @@ final class AWB_Widget_Structure_Inspector {
             case 'collection':
                 $descriptor['kind'] = 'collection';
                 $descriptor['item_type'] = 'object';
+                $descriptor['multiple'] = true;
+                break;
+
+            case 'nested_collection':
+                $descriptor['kind'] = 'collection';
+                $descriptor['item_type'] = 'object';
+                $descriptor['multiple'] = true;
                 break;
 
             case 'media_collection':
@@ -306,6 +352,7 @@ final class AWB_Widget_Structure_Inspector {
 
             case 'multiple_value':
                 $descriptor['kind'] = 'collection';
+                $descriptor['multiple'] = true;
                 break;
 
             case 'complex':
@@ -391,7 +438,17 @@ final class AWB_Widget_Structure_Inspector {
             return;
         }
 
-        if ( 'collection' === $classification ) {
+        if ( 'ui_only' === $classification ) {
+            $summary['ui_only_controls']++;
+        }
+
+        if (
+            in_array(
+                $classification,
+                array( 'collection', 'nested_collection' ),
+                true
+            )
+        ) {
             $summary['collections']++;
         }
 
@@ -408,7 +465,13 @@ final class AWB_Widget_Structure_Inspector {
             $summary['multiple_value_controls']++;
         }
 
-        if ( 'nested_structure' === $classification ) {
+        if (
+            in_array(
+                $classification,
+                array( 'nested_structure', 'nested_collection' ),
+                true
+            )
+        ) {
             $summary['nested_controls']++;
         }
 
