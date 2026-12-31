@@ -12,10 +12,14 @@ final class AWB_Elementor_Adapter {
     private AWB_Elementor_Generation_Engine $generation_engine;
 
     public function __construct(
-        AWB_Elementor_Generation_Engine $generation_engine
+        AWB_Elementor_Generation_Engine $generation_engine,
+        AWB_Widget_Registry $widget_registry
     ) {
         $this->generation_engine = $generation_engine;
+        $this->widget_registry  = $widget_registry;
     }
+
+    private AWB_Widget_Registry $widget_registry;
 
     /**
      * Check Elementor availability.
@@ -47,99 +51,9 @@ final class AWB_Elementor_Adapter {
             );
         }
 
-        /*
-         * Hero content.
-         */
-        $heading = sanitize_text_field(
-            $data['heading'] ?? 'Build Something Extraordinary.'
-        );
+        
 
-        $description = sanitize_textarea_field(
-            $data['description'] ?? 'We create beautiful digital experiences for modern businesses.'
-        );
-
-        $button_text = sanitize_text_field(
-            $data['button_text'] ?? 'Get Started'
-        );
-
-        $button_url = esc_url_raw(
-            $data['button_url'] ?? ''
-        );
-
-        /*
-         * Generate native Elementor widgets.
-         */
-        // $heading_widget = AWB_Elementor_Heading::build(
-        //     $heading,
-        //     array(
-        //         'tag'         => 'h1',
-        //         'align'       => 'center',
-        //         'color'       => '#FFFFFF',
-        //         'font_size'   => 48,
-        //         'font_weight' => '700',
-        //         'line_height' => 1.15,
-        //     )
-        // );
-
-        // $text_widget = AWB_Elementor_Text::build(
-        //     '<p>' . esc_html( $description ) . '</p>',
-        //     array(
-        //         'align' => 'center',
-        //         'color' => '#D1C8E8',
-        //     )
-        // );
-
-        // $button_widget = AWB_Elementor_Button::build(
-        //     $button_text,
-        //     $button_url,
-        //     array(
-        //         'align'         => 'center',
-        //         'background'    => '#8055F5',
-        //         'text_color'    => '#FFFFFF',
-        //         'border_radius' => 8,
-        //         'padding_x'     => 28,
-        //         'padding_y'     => 14,
-        //     )
-        // );
-
-        /*
-         * Generate the hero container.
-         */
-        // $hero = AWB_Elementor_Container::build(
-        //     array(
-        //         'content_width'   => 'boxed',
-        //         'width'           => array(
-        //             'unit' => '%',
-        //             'size' => 100,
-        //         ),
-
-        //         'min_height'      => array(
-        //             'unit' => 'px',
-        //             'size' => 560,
-        //         ),
-
-        //         'flex_direction'  => 'column',
-        //         'justify_content' => 'center',
-        //         'align_items'     => 'center',
-
-        //         'padding'         => array(
-        //             'unit'      => 'px',
-        //             'top'       => '100',
-        //             'right'     => '24',
-        //             'bottom'    => '100',
-        //             'left'      => '24',
-        //             'isLinked'  => false,
-        //         ),
-
-        //         'background_background' => 'classic',
-        //         'background_color'      => '#171329',
-        //     ),
-        //     array(
-        //         $heading_widget,
-        //         $text_widget,
-        //         $button_widget,
-        //     )
-        // );
+        
 
         /*
          * Create WordPress draft.
@@ -221,20 +135,16 @@ final class AWB_Elementor_Adapter {
             }
 
             return array(
-                'page_id'     => (int) $page_id,
-                'title'       => get_the_title( $page_id ),
-                'status'      => 'draft',
-                'builder'     => 'elementor',
-                'version'     => ELEMENTOR_VERSION,
-                'edit_url'    => get_edit_post_link(
-                    $page_id,
-                    'raw'
-                ),
-                'preview_url' => get_preview_post_link(
-                    $page_id
-                ),
-                'message' => 'Elementor page draft and content generated successfully.',
+                'page_id'            => (int) $page_id,
+                'title'              => get_the_title( $page_id ),
+                'status'             => 'draft',
+                'builder'            => 'elementor',
+                'version'            => ELEMENTOR_VERSION,
+                'edit_url'           => get_edit_post_link( $page_id, 'raw' ),
+                'preview_url'        => get_preview_post_link( $page_id ),
+                'message'            => 'Elementor page draft and content generated successfully.',
                 'elements_generated' => count( $elements ),
+                'validation'         => $generated['validation'],
             );
 
         } catch ( Throwable $error ) {
@@ -245,24 +155,62 @@ final class AWB_Elementor_Adapter {
         }
     }
     /**
-     * Return verified Elementor generation capabilities.
+     * Return Elementor generation capabilities.
      */
-    public function get_generation_capabilities(): array {
+    public function get_generation_capabilities(
+        string $widget_name = ''
+    ): array {
 
-        return array(
+        $capabilities = array(
+            'elementor_available' => $this->is_available(),
+
             'page_creation' => true,
 
             'document_initialization' => true,
 
-            /*
-            * Native widget generation is not yet enabled.
-            */
             'widget_generation' => false,
 
             'supported_widget_types' => array(),
 
             'supported_control_types' => array(),
-        );
-    }
 
+            'widget_registered' => false,
+
+            'provider' => null,
+
+            'widget_name' => $widget_name,
+        );
+
+        if ( ! $this->is_available() || '' === $widget_name ) {
+            return $capabilities;
+        }
+
+        try {
+
+            $schema = $this->widget_registry->get_widget_schema(
+                sanitize_key( $widget_name )
+            );
+
+            $capabilities['widget_registered'] = true;
+
+            /*
+            * Resolve the actual registered widget provider.
+            */
+            $provider = $this->widget_registry->get_widget_provider(
+                \Elementor\Plugin::$instance
+                    ->widgets_manager
+                    ->get_widget_types()[ sanitize_key( $widget_name ) ]
+            );
+
+            $capabilities['provider'] = $provider;
+
+        } catch ( Throwable $error ) {
+
+            $capabilities['widget_registered'] = false;
+
+            $capabilities['registration_error'] = $error->getMessage();
+        }
+
+        return $capabilities;
+    }
 }

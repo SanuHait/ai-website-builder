@@ -9,6 +9,28 @@ defined( 'ABSPATH' ) || exit;
 
 final class AWB_Elementor_Element_Factory {
 
+    private AWB_Elementor_Control_Validator $control_validator;
+
+    public function __construct(
+        AWB_Elementor_Control_Validator $control_validator
+    ) {
+        $this->control_validator = $control_validator;
+    }
+
+    /**
+     * Validation reports collected during element generation.
+     *
+     * @var array
+     */
+    private array $validation_reports = array();
+
+    /**
+ * Retrieve validation reports.
+ */
+    public function get_validation_reports(): array {
+        return $this->validation_reports;
+    }
+
     /**
      * Maximum supported element nesting depth.
      */
@@ -36,6 +58,10 @@ final class AWB_Elementor_Element_Factory {
         array $definition,
         int $depth = 0
     ): array {
+
+        if ( 0 === $depth ) {
+            $this->validation_reports = array();
+        }
 
         if ( $depth >= self::MAX_DEPTH ) {
             throw new InvalidArgumentException(
@@ -145,10 +171,8 @@ final class AWB_Elementor_Element_Factory {
     }
 
     /**
-     * Validate supplied settings against registered widget controls.
-     *
-     * This validates setting names, not every possible value format.
-     * Detailed control-value validation belongs to the generation engine.
+     * Validate supplied settings against registered widget controls
+     * and delegate value validation to the control validator.
      */
     private function validate_widget_settings(
         $widget,
@@ -167,6 +191,8 @@ final class AWB_Elementor_Element_Factory {
             );
         }
 
+        $this->control_validator->reset_validation_report();
+
         foreach ( $settings as $setting_id => $value ) {
 
             if (
@@ -181,6 +207,20 @@ final class AWB_Elementor_Element_Factory {
                     )
                 );
             }
+            $this->control_validator->validate(
+                $setting_id,
+                $controls[ $setting_id ],
+                $value
+            );
+        }
+
+        $report = $this->control_validator->get_validation_report();
+
+        if ( ! empty( $report['review_required'] ) ) {
+            $this->validation_reports[] = array(
+                'widget_type' => $widget_type,
+                'report'      => $report,
+            );
         }
     }
 

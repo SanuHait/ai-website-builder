@@ -77,7 +77,9 @@ final class AWB_Widget_Compatibility_Detector {
             );
         }
 
-        $capabilities = $this->adapter->get_generation_capabilities();
+        $capabilities = $this->adapter->get_generation_capabilities(
+            $widget_name
+        );
 
         /*
          * Collect all inspected controls recursively.
@@ -174,7 +176,7 @@ final class AWB_Widget_Compatibility_Detector {
 
             $compatibility = 'partially_supported';
 
-            $generation_supported = true;
+            $generation_supported = false;
 
             $reasons[] = 'Some controls do not have verified generation support.';
 
@@ -221,6 +223,33 @@ final class AWB_Widget_Compatibility_Detector {
             'reasons' => $reasons,
 
             'detector_version' => '1.0.0',
+        );
+    }
+
+    /**
+     * Assess widget compatibility using an actual validation report.
+     */
+    public function assess_validation_report( array $report ): array {
+
+        $review_required = $report['review_required'] ?? array();
+
+        if ( ! is_array( $review_required ) ) {
+            return array(
+                'status'  => 'invalid_report',
+                'message' => 'Validation report has an invalid structure.',
+            );
+        }
+
+        if ( ! empty( $review_required ) ) {
+            return array(
+                'status'          => 'needs_review',
+                'review_required' => $review_required,
+            );
+        }
+
+        return array(
+            'status'          => 'validated',
+            'review_required' => array(),
         );
     }
 

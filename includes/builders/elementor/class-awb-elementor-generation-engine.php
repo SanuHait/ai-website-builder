@@ -77,11 +77,22 @@ final class AWB_Elementor_Generation_Engine {
             );
         }
 
+        $validation_reports = $this->factory->get_validation_reports();
+
         return array(
             'elements' => $elements,
+
             'summary'  => array(
                 'root_elements' => count( $elements ),
                 'generated'     => true,
+            ),
+
+            'validation' => array(
+                'status' => empty( $validation_reports )
+                    ? 'validated'
+                    : 'review_required',
+
+                'review_required' => $validation_reports,
             ),
         );
     }

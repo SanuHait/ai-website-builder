@@ -39,6 +39,7 @@ require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-control-no
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-schema.php';
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-structure-inspector.php';
 require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-widget-compatibility-detector.php';
+require_once AWB_PATH . 'includes/builders/elementor/engine/class-awb-elementor-control-validator.php';
 
 add_action( 'plugins_loaded', static function () {
     AWB_Plugin::instance()->init();

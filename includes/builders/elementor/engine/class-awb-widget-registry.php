@@ -9,6 +9,13 @@ defined( 'ABSPATH' ) || exit;
 
 final class AWB_Widget_Registry {
 
+   /**
+     * Cached widget provider metadata.
+     *
+     * @var array
+     */
+    private array $provider_cache = array();
+
     /**
      * Retrieve Elementor's registered widgets.
      */
@@ -90,9 +97,12 @@ final class AWB_Widget_Registry {
 
             $controls = $this->get_widget_controls( $widget );
 
+            $provider = $this->get_widget_provider( $widget );  
+
             $results[] = array(
                 'name'           => $name,
                 'title'          => $title,
+                'provider'       => $provider,
                 'categories'     => array_values( $categories ),
                 'keywords'       => array_values( $keywords ),
                 'controls_count' => count( $controls ),
@@ -176,6 +186,129 @@ final class AWB_Widget_Registry {
 
             'controls' => $schema,
         );
+    }
+
+    /**
+     * Detect the provider of a registered Elementor widget.
+     */
+    public function get_widget_provider( $widget ): array {
+
+        if ( ! is_object( $widget ) ) {
+            return array(
+                'type' => 'unknown',
+                'name' => 'Unknown',
+                'slug' => '',
+                'class' => '',
+                'file' => '',
+            );
+        }
+
+        $class_name = get_class( $widget );
+
+        if ( isset( $this->provider_cache[ $class_name ] ) ) {
+            return $this->provider_cache[ $class_name ];
+        }
+
+        $reflection = new ReflectionClass( $widget );
+        $file       = $reflection->getFileName();
+
+        $provider = array(
+            'type'  => 'unknown',
+            'name'  => 'Unknown',
+            'slug'  => '',
+            'class' => $class_name,
+            'file'  => $file ? wp_normalize_path( $file ) : '',
+        );
+
+        if ( ! $file ) {
+            return $this->provider_cache[ $class_name ] = $provider;
+        }
+
+        $file = wp_normalize_path( $file );
+
+        /*
+        * Elementor Pro.
+        */
+        if (
+            defined( 'ELEMENTOR_PRO_PATH' ) &&
+            str_starts_with(
+                $file,
+                wp_normalize_path( ELEMENTOR_PRO_PATH )
+            )
+        ) {
+            $provider['type'] = 'elementor_pro';
+            $provider['name'] = 'Elementor Pro';
+            $provider['slug'] = 'elementor-pro';
+        }
+
+        /*
+        * Elementor Core.
+        */
+        elseif (
+            defined( 'ELEMENTOR_PATH' ) &&
+            str_starts_with(
+                $file,
+                wp_normalize_path( ELEMENTOR_PATH )
+            )
+        ) {
+            $provider['type'] = 'elementor_core';
+            $provider['name'] = 'Elementor';
+            $provider['slug'] = 'elementor';
+        }
+
+        /*
+        * Third-party plugins.
+        */
+        else {
+
+            $plugin_directory = wp_normalize_path( WP_PLUGIN_DIR ) . '/';
+
+            if ( str_starts_with( $file, $plugin_directory ) ) {
+
+                $relative_file = substr(
+                    $file,
+                    strlen( $plugin_directory )
+                );
+
+                $plugin_slug = explode( '/', $relative_file )[0];
+
+                $provider['type'] = 'third_party_plugin';
+                $provider['name'] = $plugin_slug;
+                $provider['slug'] = $plugin_slug;
+            }
+
+            /*
+            * Must-use plugins.
+            */
+            elseif (
+                defined( 'WPMU_PLUGIN_DIR' ) &&
+                str_starts_with(
+                    $file,
+                    wp_normalize_path( WPMU_PLUGIN_DIR ) . '/'
+                )
+            ) {
+                $provider['type'] = 'must_use_plugin';
+                $provider['name'] = 'Must-Use Plugin';
+                $provider['slug'] = 'mu-plugin';
+            }
+
+            /*
+            * Theme-provided widgets.
+            */
+            elseif (
+                defined( 'WP_CONTENT_DIR' ) &&
+                str_starts_with(
+                    $file,
+                    wp_normalize_path( WP_CONTENT_DIR ) . '/themes/'
+                )
+            ) {
+                $provider['type'] = 'theme';
+                $provider['name'] = 'Active Theme';
+                $provider['slug'] = 'theme';
+            }
+        }
+
+        return $this->provider_cache[ $class_name ] = $provider;
     }
 
     /**

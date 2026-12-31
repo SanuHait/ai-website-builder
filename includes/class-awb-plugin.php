@@ -19,19 +19,29 @@ final class AWB_Plugin {
         /*
         * Initialize Elementor generation engine.
         */
-        $element_factory = new AWB_Elementor_Element_Factory();
+        $control_validator = new AWB_Elementor_Control_Validator();
+
+        $element_factory = new AWB_Elementor_Element_Factory(
+            $control_validator
+        );
 
         $generation_engine = new AWB_Elementor_Generation_Engine(
             $element_factory
         );
 
         /*
+        * Initialize Elementor widget registry.
+        */
+        $widget_registry = new AWB_Widget_Registry();
+
+        /*
         * Initialize Elementor adapter.
         */
         $elementor = new AWB_Elementor_Adapter(
-            $generation_engine
+            $generation_engine,
+            $widget_registry
         );
-
+        
         $widget_registry = new AWB_Widget_Registry();
 
         $widget_schema = new AWB_Widget_Schema(
